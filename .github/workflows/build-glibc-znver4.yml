@@ -1,0 +1,47 @@
+name: Build libc6 for AMD Zen 4 (znver4)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - ".github/workflows/build-glibc-znver4.yml"
+      - "scripts/build-glibc-znver4.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glibc-znver4-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The build runs inside a Debian trixie container on a normal hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build all glibc packages for znver4 in Debian trixie container
+        run: |
+          mkdir -p artifacts
+          docker run --rm \
+            --name glibc-znver4-build \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            -e DEBIAN_FRONTEND=noninteractive \
+            debian:trixie \
+            bash scripts/build-glibc-znver4.sh
+
+      - name: List built packages
+        run: ls -lh artifacts/
+
+      - name: Upload .deb packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: glibc-znver4-trixie-amd64
+          path: artifacts/*.deb
+          if-no-files-found: error
+          retention-days: 14
